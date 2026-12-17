@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Хрестики-нулики</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  :root {
+    --bg1: #1a1b29;
+    --bg2: #2a2145;
+    --card: rgba(255, 255, 255, 0.06);
+    --card-border: rgba(255, 255, 255, 0.12);
+    --text: #f2f2f7;
+    --muted: #a9abc2;
+    --x: #ff6b81;
+    --o: #54d1db;
+    --accent: #7c5cff;
+    --accent2: #4f8cff;
+    --green: #3f7d4e;
+  }
+
+  body {
+    margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 22px; padding: 20px;
+    font-family: system-ui, "Segoe UI", Arial, sans-serif; color: var(--text);
+    background: radial-gradient(circle at 20% 10%, var(--bg2), var(--bg1) 60%) fixed;
+  }
+
+  /* ----- Заголовок з міні-логотипом ----- */
+  .brand { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .logo {
+    display: grid; grid-template-columns: repeat(3, 22px); gap: 4px;
+  }
+  .logo span {
+    width: 22px; height: 22px; border-radius: 6px; background: var(--card);
+    border: 1px solid var(--card-border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: .9rem; font-weight: 800;
+  }
+  .logo .x { color: var(--x); }
+  .logo .o { color: var(--o); }
+  h1 { margin: 0; font-size: 1.9rem; letter-spacing: .5px; }
+  .subtitle { margin: 0; color: var(--muted); font-size: .95rem; }
+
+  /* ----- Екрани ----- */
+  .screen { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+
+  .card {
+    width: min(380px, 92vw); padding: 24px; border-radius: 20px;
+    background: var(--card); border: 1px solid var(--card-border);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+    display: flex; flex-direction: column; gap: 18px;
+    transition: transform .35s cubic-bezier(.2, .8, .2, 1), box-shadow .35s, border-color .35s;
+  }
+  /* Ефект наближення: коли курсор над карткою, вона трохи збільшується */
+  @media (hover: hover) {
+    #menu .card:hover {
+      transform: scale(1.04);
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.5);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+
+  /* ----- Поля меню з перемикачами ----- */
+  .field { display: flex; flex-direction: column; gap: 8px; }
+  .field-title {
+    font-size: .8rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted);
+  }
+  .seg {
+    --gap: 6px;      /* відстань між кнопками */
+    --i: 0;          /* номер вибраної кнопки (ставить JS) */
+    --n: 2;          /* кількість кнопок (ставить JS) */
+    position: relative; display: flex; gap: var(--gap); padding: 4px; border-radius: 12px;
+    background: rgba(0, 0, 0, 0.25);
+  }
+  /* Рухомий «повзунок» під вибраною кнопкою: він плавно їде до нової позиції */
+  .seg::before {
+    content: ''; position: absolute; top: 4px; bottom: 4px; left: 4px;
+    width: calc((100% - 8px - var(--gap) * (var(--n) - 1)) / var(--n));
+    border-radius: 9px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    box-shadow: 0 4px 14px rgba(124, 92, 255, 0.4);
+    transform: translateX(calc(var(--i) * (100% + var(--gap))));
+  }
+  /* Анімацію вмикаємо лише після завантаження, щоб повзунок не «їхав» на старті */
+  .seg.animate::before { transition: transform .35s cubic-bezier(.3, 1.3, .5, 1); }
+  .seg label { flex: 1; position: relative; }
+  .seg input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+  .seg span {
+    display: block; text-align: center; padding: 10px 6px; border-radius: 9px;
+    font-size: .95rem; font-weight: 600; color: var(--muted);
+    transition: color .25s, transform .15s;
+  }
+  .seg label:hover span { color: var(--text); }
+  .seg label:active span { transform: scale(.94); }
+  .seg input:checked + span { color: #fff; }
+  .seg input:focus-visible + span { outline: 2px solid #fff; outline-offset: 2px; }
+  .seg .sym-x { font-size: 1.15rem; }
+  .seg .sym-o { font-size: 1.15rem; }
+
+  /* ----- Кнопки ----- */
+  button { font-family: inherit; }
+  .btn {
+    font-size: 1rem; font-weight: 600; padding: 11px 20px; border-radius: 12px;
+    border: 1px solid var(--card-border); background: var(--card); color: var(--text);
+    cursor: pointer; transition: background .15s, transform .1s;
+  }
+  .btn:hover { background: rgba(255, 255, 255, 0.14); }
+  .btn:active { transform: scale(.97); }
+  .play {
+    font-size: 1.2rem; padding: 14px; border: none; color: #fff;
+    background: linear-gradient(135deg, #38b26d, #2e8f58);
+    box-shadow: 0 6px 20px rgba(56, 178, 109, 0.35);
+  }
+  .play:hover { background: linear-gradient(135deg, #43c47a, #36a063); }
+  .link-btn {
+    background: none; border: none; color: var(--muted); font-size: .85rem;
+    cursor: pointer; text-decoration: underline; padding: 4px;
+  }
+  .link-btn:hover { color: var(--text); }
+
+  /* ----- Рахунок ----- */
+  .score-pill {
+    text-align: center; padding: 10px 14px; border-radius: 12px;
+    background: rgba(0, 0, 0, 0.25); font-size: .95rem; color: var(--muted);
+  }
+  .score-pill b { color: var(--text); }
+
+  /* ----- Екран гри ----- */
+  #status { font-size: 1.25rem; font-weight: 600; min-height: 1.6em; text-align: center; }
+  #board { display: grid; grid-template-columns: repeat(3, 96px); gap: 10px; }
+  .cell {
+    width: 96px; height: 96px; font-size: 3rem; font-weight: 800;
+    background: var(--card); color: var(--text);
+    border: 1px solid var(--card-border); border-radius: 16px;
+    cursor: pointer; transition: background .15s, transform .1s;
+  }
+  .cell:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); transform: translateY(-2px); }
+  .cell:disabled { cursor: default; }
+  .cell.x { color: var(--x); animation: pop .2s ease-out; }
+  .cell.o { color: var(--o); animation: pop .2s ease-out; }
+  .cell.win { background: var(--green); border-color: #6ccf8a; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+
+  @keyframes pop {
+    from { transform: scale(.4); opacity: 0; }
+    to   { transform: scale(1);  opacity: 1; }
+  }
+</style>
+</head>
+<body>
+  <div class="brand">
+    <div class="logo" aria-hidden="true">
+      <span class="x">X</span><span class="o">O</span><span class="x">X</span>
+      <span></span><span class="x">X</span><span class="o">O</span>
+      <span class="o">O</span><span></span><span class="x">X</span>
+    </div>
+    <h1>Хрестики-нулики</h1>
+  </div>
+
+  <!-- ===== Екран меню ===== -->
+  <div id="menu" class="screen">
+    <div class="card">
+
+      <div class="field">
+        <span class="field-title">Режим</span>
+        <div class="seg">
+          <label><input type="radio" name="mode" value="bot" checked><span>Проти бота</span></label>
+          <label><input type="radio" name="mode" value="two"><span>Удвох</span></label>
+        </div>
+      </div>
+
+      <div class="field" id="difficultyLabel">
+        <span class="field-title">Складність</span>
+        <div class="seg">
+          <label><input type="radio" name="difficulty" value="easy"><span>Легка</span></label>
+          <label><input type="radio" name="difficulty" value="medium" checked><span>Середня</span></label>
+          <label><input type="radio" name="difficulty" value="hard"><span>Складна</span></label>
+        </div>
+      </div>
+
+      <div class="field" id="symbolLabel">
+        <span class="field-title">Ти граєш за</span>
+        <div class="seg">
+          <label><input type="radio" name="symbol" value="X" checked><span class="sym-x">X</span></label>
+          <label><input type="radio" name="symbol" value="O"><span class="sym-o">O</span></label>
+        </div>
+      </div>
+
+      <div class="field" id="firstLabel">
+        <span class="field-title">Перший ходить</span>
+        <div class="seg">
+          <label><input type="radio" name="first" value="human" checked><span>Ти</span></label>
+          <label><input type="radio" name="first" value="bot"><span>Бот</span></label>
+        </div>
+      </div>
+
+      <button class="btn play" id="play">▶ Грати</button>
+    </div>
+
+    <div class="score-pill" id="menuScore"></div>
+    <button class="link-btn" id="resetScore">Скинути рахунок</button>
+  </div>
+
+  <!-- ===== Екран гри ===== -->
+  <div id="game" class="screen" hidden>
+    <div id="status"></div>
+    <div id="board"></div>
+    <div class="score-pill" id="score"></div>
+    <div class="row">
+      <button class="btn" id="restart">↻ Нова гра</button>
+      <button class="btn" id="toMenu">☰ Вийти в меню</button>
+    </div>
+  </div>
+
+<script>
+// ===== Налаштування гри =====
+
+// Ймовірність того, що бот на складному рівні зробить найкращий хід (мінімакс).
+// В інших випадках він грає як на середньому рівні, тому іноді помиляється,
+// і його можна перемогти.
+const HARD_PERFECT_CHANCE = 0.75;
+
+// Ймовірність того, що бот на легкому рівні помітить, що треба заблокувати гравця
+const EASY_BLOCK_CHANCE = 0.4;
+
+// Ймовірність того, що середній бот помітить загрозу й заблокує гравця
+const MEDIUM_BLOCK_CHANCE = 0.85;
+
+// Ключ, під яким рахунок зберігається в браузері (localStorage)
+const STORAGE_KEY = 'tictactoe-score-v1';
+
+// Усі виграшні комбінації (індекси клітинок 0..8):
+// три рядки, три стовпці, дві діагоналі
+const WIN_LINES = [
+  [0,1,2],[3,4,5],[6,7,8],
+  [0,3,6],[1,4,7],[2,5,8],
+  [0,4,8],[2,4,6]
+];
+
+// ===== Стан гри =====
+let mode = 'bot';     // 'bot' — проти бота, 'two' — удвох
+let HUMAN = 'X';      // символ гравця (у режимі проти бота)
+let BOT = 'O';        // символ бота
+let board;            // масив із 9 елементів: 'X', 'O' або null
+let current;          // чий символ ходить зараз
+let gameOver;
+let botTimer = null;  // таймер ходу бота (щоб скасувати його при новій грі)
+let score = loadScore();
+
+// ===== Елементи сторінки =====
+const boardEl = document.getElementById('board');
+const statusEl = document.getElementById('status');
+const scoreEl = document.getElementById('score');
+const menuScoreEl = document.getElementById('menuScore');
+const menuEl = document.getElementById('menu');
+const gameEl = document.getElementById('game');
+const cells = [];
+
+// Повертає вибране значення групи перемикачів у меню (наприклад, 'mode' → 'bot')
+function getOption(name) {
+  return document.querySelector(`input[name="${name}"]:checked`).value;
+}
+
+// Створюємо 9 кнопок-клітинок
+for (let i = 0; i < 9; i++) {
+  const btn = document.createElement('button');
+  btn.className = 'cell';
+  btn.addEventListener('click', () => playerClick(i));
+  boardEl.appendChild(btn);
+  cells.push(btn);
+}
+
+// ===== Збереження рахунку =====
+
+// Початковий рахунок: окремо для гри з ботом і для гри вдвох
+function defaultScore() {
+  return {
+    bot: { human: 0, bot: 0, draw: 0 },
+    two: { X: 0, O: 0, draw: 0 }
+  };
+}
+
+// Читаємо рахунок із localStorage. Якщо там нічого немає або дані зіпсовані —
+// починаємо з нуля. try/catch потрібен, бо localStorage може бути недоступний.
+function loadScore() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    // Перевіряємо, що збережені дані мають потрібну форму (інакше гра могла б зламатися)
+    if (saved && saved.bot && saved.two &&
+        typeof saved.bot.human === 'number' && typeof saved.two.X === 'number') return saved;
+  } catch (e) { /* ігноруємо */ }
+  return defaultScore();
+}
+
+function saveScore() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(score));
+  } catch (e) { /* ігноруємо */ }
+}
+
+// ===== Логіка гри =====
+
+// Повертає { winner: 'X'|'O', line: [...] }, якщо хтось виграв, інакше null
+function checkWinner(b) {
+  for (const line of WIN_LINES) {
+    const [a, c, d] = line;
+    if (b[a] && b[a] === b[c] && b[a] === b[d]) {
+      return { winner: b[a], line };
+    }
+  }
+  return null;
+}
+
+function isFull(b) {
+  return b.every(cell => cell !== null);
+}
+
+// Список вільних клітинок
+function freeCells(b) {
+  return b.map((v, i) => v === null ? i : null).filter(i => i !== null);
+}
+
+// Протилежний символ
+function other(symbol) {
+  return symbol === 'X' ? 'O' : 'X';
+}
+
+// ===== Бот =====
+
+// Випадкова вільна клітинка
+function randomMove(b) {
+  const free = freeCells(b);
+  return free[Math.floor(Math.random() * free.length)];
+}
+
+// Шукає клітинку, у яку якщо піде player, то одразу виграє.
+// Повертає індекс або null, якщо такої клітинки немає.
+function findWinningCell(b, player) {
+  for (const i of freeCells(b)) {
+    b[i] = player;
+    const wins = checkWinner(b) !== null;
+    b[i] = null;                      // скасовуємо пробний хід
+    if (wins) return i;
+  }
+  return null;
+}
+
+// Легкий бот: якщо може виграти — виграє.
+// Блокує гравця лише іноді (з ймовірністю EASY_BLOCK_CHANCE), інакше ходить навмання.
+function easyMove(b) {
+  const win = findWinningCell(b, BOT);
+  if (win !== null) return win;
+  if (Math.random() < EASY_BLOCK_CHANCE) {
+    const block = findWinningCell(b, HUMAN);
+    if (block !== null) return block;
+  }
+  return randomMove(b);
+}
+
+// «Розумний» хід без перебору наперед: виграє, якщо може; блокує гравця;
+// інакше займає центр, а якщо він зайнятий — ходить навмання.
+// Не бачить «вилок» (двох загроз одразу). Його використовують середній
+// і складний бот (складний — коли «помиляється»).
+function smartMove(b) {
+  const win = findWinningCell(b, BOT);
+  if (win !== null) return win;
+  const block = findWinningCell(b, HUMAN);
+  if (block !== null) return block;
+  if (b[4] === null) return 4;
+  return randomMove(b);
+}
+
+// Середній бот: так само, як smartMove, але іноді (з ймовірністю
+// 1 - MEDIUM_BLOCK_CHANCE) «не помічає» загрозу гравця й ходить навмання.
+function mediumMove(b) {
+  const win = findWinningCell(b, BOT);
+  if (win !== null) return win;
+  if (Math.random() < MEDIUM_BLOCK_CHANCE) {
+    const block = findWinningCell(b, HUMAN);
+    if (block !== null) return block;
+  }
+  if (b[4] === null) return 4;
+  return randomMove(b);
+}
+
+// Алгоритм мінімакс: перебирає ВСІ можливі продовження гри
+// і обирає хід, найкращий для бота.
+// Оцінка: +10 — виграв бот, -10 — виграв гравець, 0 — нічия.
+// depth потрібен, щоб бот надавав перевагу швидшій перемозі.
+function minimax(b, isBotTurn, depth) {
+  const result = checkWinner(b);
+  if (result) return result.winner === BOT ? 10 - depth : depth - 10;
+  if (isFull(b)) return 0;
+
+  if (isBotTurn) {
+    let best = -Infinity;            // бот хоче максимум
+    for (const i of freeCells(b)) {
+      b[i] = BOT;
+      best = Math.max(best, minimax(b, false, depth + 1));
+      b[i] = null;                   // скасовуємо хід
+    }
+    return best;
+  } else {
+    let best = Infinity;             // гравець хоче мінімум
+    for (const i of freeCells(b)) {
+      b[i] = HUMAN;
+      best = Math.min(best, minimax(b, true, depth + 1));
+      b[i] = null;
+    }
+    return best;
+  }
+}
+
+// Найкращий хід бота за мінімаксом
+function bestMove(b) {
+  let bestScore = -Infinity;
+  let move = null;
+  for (const i of freeCells(b)) {
+    b[i] = BOT;
+    const s = minimax(b, false, 0);
+    b[i] = null;
+    if (s > bestScore) { bestScore = s; move = i; }
+  }
+  return move;
+}
+
+// Складний бот: у більшості випадків грає ідеально (мінімакс),
+// але іноді «помиляється» й ходить без перебору наперед.
+function hardMove(b) {
+  if (Math.random() < HARD_PERFECT_CHANCE) return bestMove(b);
+  return smartMove(b);
+}
+
+// Обираємо потрібного бота залежно від складності
+function chooseBotMove() {
+  const level = getOption('difficulty');
+  if (level === 'easy') return easyMove(board);
+  if (level === 'medium') return mediumMove(board);
+  return hardMove(board);
+}
+
+// ===== Ходи =====
+
+// Гравець натиснув на клітинку
+function playerClick(i) {
+  if (gameOver || board[i] !== null) return;
+  // У режимі з ботом не можна ходити, поки думає бот
+  if (mode === 'bot' && current !== HUMAN) return;
+
+  place(i, current);
+  if (finishIfOver()) return;
+
+  current = other(current);          // передаємо хід
+  if (mode === 'bot') {
+    statusEl.textContent = 'Бот думає...';
+    botTimer = setTimeout(botMove, 350);   // невелика пауза, щоб виглядало живіше
+  } else {
+    showTurn();
+  }
+}
+
+function botMove() {
+  if (gameOver) return;
+  place(chooseBotMove(), BOT);
+  if (finishIfOver()) return;
+  current = HUMAN;
+  showTurn();
+}
+
+function place(i, symbol) {
+  board[i] = symbol;
+  cells[i].textContent = symbol;
+  cells[i].classList.add(symbol === 'X' ? 'x' : 'o');
+  cells[i].disabled = true;
+}
+
+// Показує, чий зараз хід
+function showTurn() {
+  if (mode === 'bot') statusEl.textContent = `Твій хід (${HUMAN})`;
+  else statusEl.textContent = `Ходить гравець ${current}`;
+}
+
+// Перевіряє кінець гри, оновлює рахунок і статус. Повертає true, якщо гру закінчено
+function finishIfOver() {
+  const result = checkWinner(board);
+  if (result) {
+    gameOver = true;
+    result.line.forEach(i => cells[i].classList.add('win'));
+    if (mode === 'bot') {
+      if (result.winner === HUMAN) { score.bot.human++; statusEl.textContent = 'Ти переміг! 🎉'; }
+      else { score.bot.bot++; statusEl.textContent = 'Бот переміг 🤖'; }
+    } else {
+      score.two[result.winner]++;
+      statusEl.textContent = `Переміг гравець ${result.winner}! 🎉`;
+    }
+  } else if (isFull(board)) {
+    gameOver = true;
+    (mode === 'bot' ? score.bot : score.two).draw++;
+    statusEl.textContent = 'Нічия';
+  } else {
+    return false;
+  }
+  cells.forEach(c => c.disabled = true);
+  saveScore();
+  renderScore();
+  return true;
+}
+
+// Текст рахунку для потрібного режиму ('bot' або 'two')
+function scoreText(m) {
+  if (m === 'bot') {
+    const s = score.bot;
+    return `Ти: <b>${s.human}</b> &nbsp;|&nbsp; Бот: <b>${s.bot}</b> &nbsp;|&nbsp; Нічиї: <b>${s.draw}</b>`;
+  }
+  const s = score.two;
+  return `Гравець X: <b>${s.X}</b> &nbsp;|&nbsp; Гравець O: <b>${s.O}</b> &nbsp;|&nbsp; Нічиї: <b>${s.draw}</b>`;
+}
+
+// Рахунок на екрані гри
+function renderScore() {
+  scoreEl.innerHTML = scoreText(mode);
+}
+
+// Рахунок у меню (для режиму, який вибрано зараз)
+function renderMenuScore() {
+  menuScoreEl.innerHTML = scoreText(getOption('mode'));
+}
+
+// У меню показує або ховає налаштування залежно від режиму
+function updateControls() {
+  const vsBot = getOption('mode') === 'bot';
+  document.getElementById('difficultyLabel').hidden = !vsBot;
+  document.getElementById('symbolLabel').hidden = !vsBot;
+  document.getElementById('firstLabel').hidden = !vsBot;
+  renderMenuScore();
+}
+
+// Кнопка «Грати»: зчитуємо налаштування з меню, ховаємо меню, показуємо гру
+function startGame() {
+  mode = getOption('mode');
+  HUMAN = getOption('symbol');
+  BOT = other(HUMAN);
+  menuEl.hidden = true;
+  gameEl.hidden = false;
+  newGame();
+}
+
+// Кнопка «Вийти в меню»: повертаємось до вибору налаштувань
+function showMenu() {
+  clearTimeout(botTimer);            // зупиняємо хід бота, якщо він ще «думав»
+  gameEl.hidden = true;
+  menuEl.hidden = false;
+  renderMenuScore();
+}
+
+// Нова партія з тими самими налаштуваннями
+function newGame() {
+  clearTimeout(botTimer);            // скасовуємо хід бота, якщо він ще «думав»
+
+  // Порожнє поле
+  board = Array(9).fill(null);
+  gameOver = false;
+  cells.forEach(c => {
+    c.textContent = '';
+    c.disabled = false;
+    c.className = 'cell';
+  });
+
+  // Хто ходить першим
+  if (mode === 'bot' && getOption('first') === 'bot') {
+    current = BOT;
+    statusEl.textContent = 'Бот думає...';
+    botTimer = setTimeout(botMove, 500);
+  } else if (mode === 'bot') {
+    current = HUMAN;
+    showTurn();
+  } else {
+    current = 'X';                   // у грі вдвох першими завжди ходять хрестики
+    showTurn();
+  }
+  renderScore();
+}
+
+document.getElementById('play').addEventListener('click', startGame);
+document.getElementById('restart').addEventListener('click', newGame);
+document.getElementById('toMenu').addEventListener('click', showMenu);
+document.getElementById('resetScore').addEventListener('click', () => {
+  score = defaultScore();
+  saveScore();
+  renderMenuScore();
+});
+// Зміна режиму в меню показує потрібні налаштування й рахунок
+document.querySelectorAll('input[name="mode"]').forEach(radio =>
+  radio.addEventListener('change', updateControls));
+
+// ===== Плавні перемикачі =====
+// Для кожної групи кнопок записуємо в CSS-змінні, скільки в ній кнопок (--n)
+// і яка вибрана (--i). CSS за цим пересуває «повзунок» з анімацією.
+function syncSegments() {
+  document.querySelectorAll('.seg').forEach(seg => {
+    const inputs = [...seg.querySelectorAll('input')];
+    seg.style.setProperty('--n', inputs.length);
+    seg.style.setProperty('--i', inputs.findIndex(input => input.checked));
+  });
+}
+document.querySelectorAll('.seg input').forEach(input =>
+  input.addEventListener('change', syncSegments));
+syncSegments();
+// Вмикаємо анімацію після першого малювання сторінки
+requestAnimationFrame(() => requestAnimationFrame(() =>
+  document.querySelectorAll('.seg').forEach(seg => seg.classList.add('animate'))));
+
+// Починаємо з меню
+updateControls();
+</script>
+</body>
+</html>
